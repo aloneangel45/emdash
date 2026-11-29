@@ -2,6 +2,8 @@ import {
   isLevelEnabled,
   prepareFields,
   resolveLogLevel,
+  type LogFields,
+  type Logger,
   type LogLevel,
 } from '@emdash/shared/logger';
 import type { ContractClient } from '@emdash/wire/rpc';
@@ -43,3 +45,24 @@ export const log = {
   warn: (...input: unknown[]) => emit('warn', input),
   error: (...input: unknown[]) => emit('error', input),
 };
+
+/**
+ * Root logger for shared packages running in the renderer (`log` from `@emdash/shared/logger`,
+ * e.g. Wire followers reporting resyncs). Forwards warnings and errors to the host log like the
+ * renderer's own logger; debug and info stay dropped, as with the previous no-op root logger.
+ */
+export function createRendererRootLogger(bindings: LogFields = {}): Logger {
+  const forward = (target: 'warn' | 'error') => (message: string, fields?: LogFields) =>
+    emit(
+      target,
+      Object.keys(bindings).length || fields ? [message, { ...bindings, ...fields }] : [message]
+    );
+  return {
+    level: 'warn',
+    debug: () => {},
+    info: () => {},
+    warn: forward('warn'),
+    error: forward('error'),
+    child: (more) => createRendererRootLogger({ ...bindings, ...more }),
+  };
+}

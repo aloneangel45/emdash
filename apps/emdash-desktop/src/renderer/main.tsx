@@ -5,6 +5,7 @@ import {
   createChatView,
   pinTopMode,
 } from '@emdash/chat-ui';
+import { setRootLogger } from '@emdash/shared/logger';
 import ReactDOM from 'react-dom/client';
 import { installChatUiRuntime } from '@core/features/conversations/api/browser/chat/chat-ui-runtime';
 import { configureDevPerfClient } from '@core/features/dev-perf/api/browser/client';
@@ -19,7 +20,7 @@ import { appStoreContributions } from '@core/manifests/browser/app-scoped-stores
 import { featureViewRuntimes } from '@core/manifests/browser/browser-contributions';
 import { viewCatalog } from '@core/manifests/browser/view-catalog';
 import { mementoCatalog } from '@core/manifests/shared/memento-catalog';
-import { log } from '@core/primitives/logging/browser/logger';
+import { createRendererRootLogger, log } from '@core/primitives/logging/browser/logger';
 import { getMementosWireClient } from '@core/primitives/mementos/api/client';
 import { configureMementos, initMementos } from '@core/primitives/mementos/browser';
 import '@fontsource-variable/inter/index.css';
@@ -80,6 +81,7 @@ async function bootstrap() {
   // Core owns wire access through the seeded-connection seam; seed it before
   // React mounts so any slice can reach the wire without host imports.
   seedDesktopWire();
+  setRootLogger(createRendererRootLogger());
 
   // Navigation lives in core behind a seeded host seam; the bootstrap hands it
   // the aggregated view catalog before the app scope creates the stores.

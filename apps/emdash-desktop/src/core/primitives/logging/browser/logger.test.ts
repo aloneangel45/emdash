@@ -1,7 +1,8 @@
+import { log as ambientLog, setRootLogger, noopLogger } from '@emdash/shared/logger';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loggingDomain, loggingWireContract } from '@core/primitives/logging/api/wire-contract';
 import { seedSliceWire } from '@core/primitives/wire/browser/testing';
-import { log } from './logger';
+import { createRendererRootLogger, log } from './logger';
 
 type RendererLogEntry = { level: string; source: string; input: unknown[] };
 
@@ -29,5 +30,30 @@ describe('logging primitive', () => {
     });
 
     await handle.dispose();
+  });
+
+  it('forwards ambient shared-package warnings, such as Wire resyncs, to the host log', async () => {
+    const received: RendererLogEntry[] = [];
+    const handle = seedSliceWire(loggingDomain, loggingWireContract, {
+      writeRendererLog: (entry: RendererLogEntry) => {
+        received.push(entry);
+      },
+    });
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    setRootLogger(createRendererRootLogger());
+    try {
+      ambientLog.debug('dropped');
+      ambientLog.warn('wire live model resyncing', { reason: 'patch-failed' });
+
+      await vi.waitFor(() => expect(received).toHaveLength(1));
+      expect(received[0]).toEqual({
+        level: 'warn',
+        source: 'renderer',
+        input: ['wire live model resyncing', { reason: 'patch-failed' }],
+      });
+    } finally {
+      setRootLogger(noopLogger);
+      await handle.dispose();
+    }
   });
 });
